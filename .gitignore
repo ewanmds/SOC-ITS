@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+.env
+*.joblib
+*.ndjson
+*.pcap
+*.pcapng
+*.log
+eve*.json
+webhook*

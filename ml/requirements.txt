@@ -1,0 +1,5 @@
+# Dépendances exactes pour charger modele_rf_v1_1.joblib (parité avec Kali)
+scikit-learn==1.9.1
+joblib>=1.5.0
+numpy>=2.0.0
+pandas>=2.2.0

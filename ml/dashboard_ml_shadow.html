@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suricata ML Triage — Console SOC</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --surface: #ffffff;
+    --surface-alt: #f8fafd;
+    --border: #d3dae6;
+    --border-soft: #e6ebf2;
+    --text: #1a1c21;
+    --text-2: #343741;
+    --muted: #69707d;
+    --blue: #006bb4;
+    --blue-bg: #e6f2fa;
+    --green: #017d73;
+    --green-bg: #e6f5f3;
+    --red: #bd271e;
+    --red-bg: #fbeaea;
+    --amber: #b86b00;
+    --amber-bg: #fef4e5;
+    --purple: #6b3fa0;
+    --purple-bg: #f3ecfa;
+    --shadow: 0 1px 2px rgba(26, 28, 33, 0.05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  /* Topbar style Wazuh / OpenSearch Dashboards */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    height: 48px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo-box {
+    width: 26px; height: 26px; border-radius: 4px;
+    background: var(--blue); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13px; flex-shrink: 0;
+  }
+  .crumb { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .crumb strong { color: var(--text); font-weight: 600; }
+  .badge-shadow {
+    font-size: 11px; font-weight: 600; color: var(--blue);
+    background: var(--blue-bg); border: 1px solid #b8d9f0;
+    padding: 2px 8px; border-radius: 3px; white-space: nowrap;
+  }
+  .meta-src { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+
+  .top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+    padding: 5px 11px; border-radius: 4px; font-size: 12px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    transition: background .12s, border-color .12s;
+  }
+  .btn:hover { background: var(--surface-alt); border-color: #98a2b3; }
+  .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn-primary:hover { background: #005894; border-color: #005894; }
+  .btn-on { border-color: #9ed7d2; background: var(--green-bg); color: var(--green); }
+  .dot-live { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; }
+
+  /* Barre d'onglets style Wazuh */
+  .subnav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .tabs { display: flex; gap: 22px; }
+  .tab {
+    border: none; background: none; padding: 11px 2px;
+    font-size: 13px; font-weight: 500; color: var(--muted);
+    cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--blue); font-weight: 600; border-bottom-color: var(--blue); }
+  .thr-inline {
+    display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2);
+    padding: 4px 0;
+  }
+  .thr-inline input[type=range] { width: 110px; accent-color: var(--blue); cursor: pointer; }
+  .thr-pill {
+    font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 3px;
+    background: var(--surface-alt); border: 1px solid var(--border); color: var(--text);
+  }
+
+  main { max-width: 1440px; margin: 0 auto; padding: 16px 20px 28px; display: flex; flex-direction: column; gap: 14px; }
+  .hidden { display: none !important; }
+
+  /* Cartes KPI EUI Light */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 960px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--blue);
+    border-radius: 4px;
+    padding: 12px 15px;
+    box-shadow: var(--shadow);
+  }
+  .kpi.kpi-green { border-top-color: var(--green); }
+  .kpi.kpi-red { border-top-color: var(--red); }
+  .kpi.kpi-amber { border-top-color: var(--amber); }
+  .kpi-lbl { font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .kpi-row { display: flex; align-items: baseline; justify-content: space-between; margin-top: 6px; gap: 8px; }
+  .kpi-val { font-size: 26px; font-weight: 700; line-height: 1.1; color: var(--text); }
+  .kpi-sub { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+  /* Panneaux graphiques */
+  .viz-grid { display: grid; grid-template-columns: 1fr 1.35fr 1.15fr; gap: 12px; }
+  @media (max-width: 1100px) { .viz-grid { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .panel-hdr {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--surface-alt);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .panel-title { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+  .panel-meta { font-size: 11.5px; color: var(--muted); }
+  .panel-body { padding: 14px; }
+
+  /* Donut + légende tabulaire */
+  .donut-wrap { display: flex; align-items: center; gap: 18px; }
+  .legend-tbl { flex: 1; display: flex; flex-direction: column; gap: 7px; font-size: 12px; }
+  .lg-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .lg-left { display: flex; align-items: center; gap: 7px; color: var(--text-2); }
+  .lg-sq { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .lg-val { font-weight: 600; color: var(--text); }
+
+  /* Histogramme scores ML */
+  .hist-box {
+    position: relative; height: 126px;
+    display: flex; align-items: flex-end; gap: 3px;
+    padding: 14px 4px 0;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(to top, rgba(211,218,230,.22) 1px, transparent 1px) 0 0 / 100% 32px;
+  }
+  .hbar { flex: 1; border-radius: 2px 2px 0 0; min-height: 1px; transition: height .18s; }
+  .hthr {
+    position: absolute; top: 0; bottom: 0; width: 0;
+    border-left: 1.5px dashed var(--red); pointer-events: none;
+  }
+  .hthr span {
+    position: absolute; top: 0; left: 4px;
+    font-size: 10.5px; font-weight: 600; color: var(--red);
+    background: var(--surface); padding: 0 3px; border: 1px solid #f0c2bf; border-radius: 2px;
+  }
+  .haxis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 5px; }
+
+  /* Top alertes */
+  .sig-list { display: flex; flex-direction: column; gap: 9px; }
+  .sig-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 3px; }
+  .sig-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+  .sig-cnt { font-weight: 600; color: var(--text); flex-shrink: 0; }
+  .sig-track { height: 6px; background: var(--border-soft); border-radius: 2px; overflow: hidden; }
+  .sig-fill { height: 100%; border-radius: 2px; }
+
+  /* Barre de filtres Discover */
+  .toolbar {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-soft);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--surface);
+  }
+  .filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .pill {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+    padding: 4px 10px; border-radius: 3px; font-size: 12px; font-weight: 500; cursor: pointer;
+  }
+  .pill:hover { background: var(--surface-alt); }
+  .pill.active { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); font-weight: 600; }
+  .kql-input, .sel-sev {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    padding: 5px 10px; border-radius: 4px; font-size: 12.5px; outline: none;
+  }
+  .kql-input { width: 270px; }
+  .kql-input:focus, .sel-sev:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(0,107,180,.12); }
+
+  /* Tableau d'alertes pro */
+  .tbl-wrap { overflow-x: auto; max-height: 520px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  thead th {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--surface-alt); color: var(--muted);
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+    padding: 9px 12px; text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap; cursor: pointer; user-select: none;
+  }
+  thead th:hover { color: var(--text); }
+  tbody tr { border-bottom: 1px solid var(--border-soft); cursor: pointer; }
+  tbody tr:hover { background: #f3f7fc; }
+  td { padding: 8px 12px; vertical-align: middle; }
+  .cnt-pill {
+    display: inline-block; margin-left: 5px; padding: 1px 5px;
+    border-radius: 3px; font-size: 10.5px; font-weight: 600;
+    background: var(--surface-alt); border: 1px solid var(--border); color: var(--muted);
+  }
+  .cat-tag {
+    display: inline-block; padding: 2px 7px; border-radius: 3px; font-size: 11px;
+    background: var(--surface-alt); border: 1px solid var(--border-soft); color: var(--text-2);
+    max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* Badges Sévérité & Décision */
+  .sev {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 3px; font-size: 11.5px; font-weight: 600; white-space: nowrap;
+  }
+  .sev-1 { background: var(--red-bg); color: var(--red); border: 1px solid #f0c2bf; }
+  .sev-2 { background: var(--amber-bg); color: var(--amber); border: 1px solid #f2d3a3; }
+  .sev-3 { background: var(--blue-bg); color: var(--blue); border: 1px solid #b8d9f0; }
+  .sev-u { background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); }
+
+  .dec {
+    display: inline-block; padding: 2px 8px; border-radius: 3px;
+    font-size: 11.5px; font-weight: 600; white-space: nowrap;
+  }
+  .d-atk { background: var(--red-bg); color: var(--red); border: 1px solid #f0c2bf; }
+  .d-fp  { background: var(--green-bg); color: var(--green); border: 1px solid #a9dfd9; }
+  .d-byp { background: var(--purple-bg); color: var(--purple); border: 1px solid #d7c3ee; }
+  .d-oos { background: var(--amber-bg); color: var(--amber); border: 1px solid #f2d3a3; }
+
+  .ml-cell { min-width: 122px; }
+  .ml-top { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 600; margin-bottom: 3px; }
+  .sc-track { height: 5px; background: var(--border-soft); border-radius: 2px; overflow: hidden; }
+  .sc-fill { height: 100%; border-radius: 2px; }
+
+  /* Boutons d'annotation terrain TP/FP */
+  .tag-btns { display: inline-flex; gap: 4px; }
+  .tag-btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    padding: 2px 6px; border-radius: 3px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .tag-btn:hover { border-color: #98a2b3; color: var(--text); }
+  .tag-btn.sel-atk { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+  .tag-btn.sel-ben { background: var(--green-bg); border-color: var(--green); color: var(--green); }
+
+  /* Onglet Validation TP/FP/TN/FN */
+  .val-grid { display: grid; grid-template-columns: 390px 1fr; gap: 14px; align-items: start; }
+  @media (max-width: 1024px) { .val-grid { grid-template-columns: 1fr; } }
+  .cm-grid { display: grid; grid-template-columns: 90px 1fr 1fr; gap: 8px; align-items: center; }
+  .cm-hdr { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; text-align: center; }
+  .cm-row-lbl { font-size: 11.5px; font-weight: 600; color: var(--text-2); text-align: right; padding-right: 4px; }
+  .cm-cell {
+    border-radius: 4px; padding: 12px 10px; text-align: center; border: 1px solid var(--border);
+  }
+  .cm-tp { background: var(--green-bg); border-color: #a9dfd9; }
+  .cm-tn { background: var(--blue-bg); border-color: #b8d9f0; }
+  .cm-fp { background: var(--amber-bg); border-color: #f2d3a3; }
+  .cm-fn { background: var(--red-bg); border-color: #f0c2bf; }
+  .cm-code { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .cm-num { font-size: 26px; font-weight: 700; color: var(--text); margin: 2px 0; }
+  .cm-txt { font-size: 11px; color: var(--text-2); }
+  .metrics-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .m-box {
+    background: var(--surface-alt); border: 1px solid var(--border-soft); border-radius: 4px;
+    padding: 8px 10px; text-align: center;
+  }
+  .m-box .lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+  .m-box .val { font-size: 17px; font-weight: 700; color: var(--text); margin-top: 2px; }
+
+  .outcome-badge {
+    display: inline-block; padding: 2px 7px; border-radius: 3px; font-size: 11px; font-weight: 700;
+  }
+  .o-TP { background: var(--green-bg); color: var(--green); border: 1px solid #a9dfd9; }
+  .o-TN { background: var(--blue-bg); color: var(--blue); border: 1px solid #b8d9f0; }
+  .o-FP { background: var(--amber-bg); color: var(--amber); border: 1px solid #f2d3a3; }
+  .o-FN { background: var(--red-bg); color: var(--red); border: 1px solid #f0c2bf; }
+  .o-BYP { background: var(--purple-bg); color: var(--purple); border: 1px solid #d7c3ee; }
+
+  /* Drawer latéral style Wazuh */
+  .drawer-bg {
+    display: none; position: fixed; inset: 0; background: rgba(26,28,33,.32);
+    z-index: 90; justify-content: flex-end;
+  }
+  .drawer-bg.open { display: flex; }
+  .drawer {
+    width: 100%; max-width: 560px; height: 100%; background: var(--surface);
+    border-left: 1px solid var(--border); display: flex; flex-direction: column;
+    box-shadow: -4px 0 18px rgba(0,0,0,.08);
+  }
+  .drawer-hdr {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .drawer-body { padding: 16px 18px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+  .kv-grid { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; font-size: 12.5px; }
+  .kv-k { color: var(--muted); font-weight: 500; }
+  .kv-v { color: var(--text); font-weight: 500; word-break: break-all; }
+  pre.json-box {
+    background: var(--surface-alt); border: 1px solid var(--border);
+    border-radius: 4px; padding: 12px; font-size: 11.5px; overflow: auto; margin: 0;
+    color: var(--text-2); line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo-box">ML</div>
+    <div class="crumb">Security Operations / <strong>Suricata ML Triage</strong></div>
+    <span class="badge-shadow">Mode Shadow · keep_alert=true</span>
+    <span id="fileMeta" class="meta-src mono"></span>
+  </div>
+  <div class="top-actions">
+    <button class="btn btn-on" id="btnAuto" style="display:none;"><span class="dot-live"></span> Auto 5s</button>
+    <button class="btn" id="btnRefresh" style="display:none;">Actualiser</button>
+    <label class="btn" for="fileInput">Importer JSON</label>
+    <input id="fileInput" type="file" accept=".json,.jsonl,.log,.txt" style="display:none">
+    <button class="btn btn-primary" id="btnCsv">Exporter CSV</button>
+  </div>
+</header>
+
+<nav class="subnav">
+  <div class="tabs">
+    <button class="tab active" data-tab="monitor">Tableau de bord &amp; Événements</button>
+    <button class="tab" data-tab="validation">Validation TP / FP / TN / FN</button>
+  </div>
+  <div class="thr-inline">
+    <span>Modèle <strong id="modelTag" class="mono">rf_v1_1_balanced</strong></span>
+    <span>·</span>
+    <label for="simThr">Seuil ML</label>
+    <input type="range" id="simThr" min="0.05" max="0.95" step="0.001" value="0.327">
+    <span id="simThrVal" class="thr-pill mono">0.327</span>
+  </div>
+</nav>
+
+<main>
+  <!-- ==================== ONGLET 1 : MONITORING LIVE ==================== -->
+  <section id="tabMonitor" style="display:flex;flex-direction:column;gap:14px;">
+
+    <div class="kpis">
+      <div class="kpi">
+        <div class="kpi-lbl">Flux alertés</div>
+        <div class="kpi-row">
+          <span class="kpi-val" id="kTotal">0</span>
+          <span class="kpi-sub" id="kAlerts">0 alertes Suricata</span>
+        </div>
+      </div>
+      <div class="kpi kpi-green">
+        <div class="kpi-lbl">Faux positifs filtrables (ML = 0)</div>
+        <div class="kpi-row">
+          <span class="kpi-val" id="kFp" style="color:var(--green)">0</span>
+          <span class="kpi-sub" id="kFpPct" style="color:var(--green)">0.0 %</span>
+        </div>
+      </div>
+      <div class="kpi kpi-red">
+        <div class="kpi-lbl">Attaques confirmées (ML = 1)</div>
+        <div class="kpi-row">
+          <span class="kpi-val" id="kAtk" style="color:var(--red)">0</span>
+          <span class="kpi-sub" id="kAtkPct" style="color:var(--red)">0.0 %</span>
+        </div>
+      </div>
+      <div class="kpi kpi-amber">
+        <div class="kpi-lbl">Protégés (Bypass / ICMP)</div>
+        <div class="kpi-row">
+          <span class="kpi-val" id="kProt" style="color:var(--amber)">0</span>
+          <span class="kpi-sub" id="kProtSub">0 bypass · 0 ICMP</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="viz-grid">
+      <div class="panel">
+        <div class="panel-hdr">
+          <span class="panel-title">Répartition des verdicts ML</span>
+          <span class="panel-meta" id="donutSub">0 flux</span>
+        </div>
+        <div class="panel-body">
+          <div class="donut-wrap">
+            <svg id="donutSvg" viewBox="0 0 140 140" width="128" height="128"></svg>
+            <div class="legend-tbl" id="donutLegend"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hdr">
+          <span class="panel-title">Distribution des scores Random Forest</span>
+          <span class="panel-meta mono" id="scoreStats">—</span>
+        </div>
+        <div class="panel-body">
+          <div class="hist-box" id="histBox"></div>
+          <div class="haxis mono"><span>0.00</span><span>0.25</span><span>0.50</span><span>0.75</span><span>1.00</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hdr">
+          <span class="panel-title">Top règles Suricata</span>
+          <span class="panel-meta" id="sigCount">0 règles</span>
+        </div>
+        <div class="panel-body">
+          <div class="sig-list" id="sigList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="toolbar">
+        <div class="filter-group" id="filterPills">
+          <button class="pill active" data-v="ALL">Tous</button>
+          <button class="pill" data-v="attack_confirmed">Attaques</button>
+          <button class="pill" data-v="benign_fp_candidate">Faux positifs</button>
+          <button class="pill" data-v="PROTECTED">Protégés (Bypass / ICMP)</button>
+        </div>
+        <div class="filter-group">
+          <select class="sel-sev" id="qSev">
+            <option value="ALL">Toutes sévérités</option>
+            <option value="1">Sévérité 1 · Haute</option>
+            <option value="2">Sévérité 2 · Moyenne</option>
+            <option value="3">Sévérité 3 · Basse</option>
+          </select>
+          <input class="kql-input" id="qSearch" type="text" placeholder="Filtrer IP, port, signature, catégorie...">
+        </div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="timestamp">Horodatage (WIB) ↓</th>
+              <th>Source → Destination</th>
+              <th>Signature Suricata</th>
+              <th>Catégorie</th>
+              <th data-sort="severity">Sévérité ↕</th>
+              <th data-sort="score">Prédiction &amp; Score ML ↕</th>
+              <th>Décision</th>
+              <th>Vérité terrain</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ONGLET 2 : VALIDATION TP/FP/TN/FN ==================== -->
+  <section id="tabValidation" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+
+    <div class="panel">
+      <div class="toolbar">
+        <div class="filter-group">
+          <button class="pill active" id="btnModeBench">Banc de test ML (10 scénarios en mémoire)</button>
+          <button class="pill" id="btnModeLive">Annotations terrain (trafic réel annoté)</button>
+        </div>
+        <div class="filter-group">
+          <span id="benchStatus" class="panel-meta"></span>
+          <button class="btn btn-primary" id="btnRunBench">Lancer l'évaluation ML</button>
+          <button class="btn" id="btnClearTags" style="display:none;">Réinitialiser annotations</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="val-grid">
+      <!-- Matrice 2x2 -->
+      <div class="panel">
+        <div class="panel-hdr">
+          <span class="panel-title">Matrice de confusion</span>
+          <span class="panel-meta" id="cmModeLbl">Seuil 0.327</span>
+        </div>
+        <div class="panel-body">
+          <div class="cm-grid">
+            <div></div>
+            <div class="cm-hdr">Prédit Attaque (1)</div>
+            <div class="cm-hdr">Prédit Bénin (0)</div>
+
+            <div class="cm-row-lbl">Réel Attaque</div>
+            <div class="cm-cell cm-tp">
+              <div class="cm-code">TP · Vrai Positif</div>
+              <div class="cm-num" id="cmTP">0</div>
+              <div class="cm-txt">Attaque détectée</div>
+            </div>
+            <div class="cm-cell cm-fn">
+              <div class="cm-code">FN · Faux Négatif</div>
+              <div class="cm-num" id="cmFN">0</div>
+              <div class="cm-txt" id="cmFNSub">Manquée par ML pur</div>
+            </div>
+
+            <div class="cm-row-lbl">Réel Bénin</div>
+            <div class="cm-cell cm-fp">
+              <div class="cm-code">FP · Faux Positif</div>
+              <div class="cm-num" id="cmFP">0</div>
+              <div class="cm-txt">Bruit conservé</div>
+            </div>
+            <div class="cm-cell cm-tn">
+              <div class="cm-code">TN · Vrai Négatif</div>
+              <div class="cm-num" id="cmTN">0</div>
+              <div class="cm-txt">Faux positif filtré</div>
+            </div>
+          </div>
+
+          <div class="metrics-mini">
+            <div class="m-box"><div class="lbl">Rappel (ML+Bypass)</div><div class="val" id="mRecall">—</div></div>
+            <div class="m-box"><div class="lbl">Précision</div><div class="val" id="mPrec">—</div></div>
+            <div class="m-box"><div class="lbl">Réduction FP</div><div class="val" id="mFpr">—</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tableau détaillé des cas -->
+      <div class="panel">
+        <div class="panel-hdr">
+          <span class="panel-title" id="valTblTitle">Détail des scénarios évalués</span>
+          <span class="panel-meta" id="valCount">0 cas</span>
+        </div>
+        <div class="tbl-wrap" style="max-height:460px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Scénario / Signature</th>
+                <th>Vérité terrain</th>
+                <th>Score ML</th>
+                <th>Décision pipeline</th>
+                <th>Résultat</th>
+              </tr>
+            </thead>
+            <tbody id="valTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Drawer d'inspection d'un événement style Wazuh -->
+<div class="drawer-bg" id="drawerBg">
+  <div class="drawer">
+    <div class="drawer-hdr">
+      <strong id="drawerTitle">Détail de l'événement</strong>
+      <button class="btn" id="closeDrawer">Fermer</button>
+    </div>
+    <div class="drawer-body">
+      <div class="kv-grid" id="drawerKv"></div>
+      <div>
+        <div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Document JSON brut (format Wazuh)</div>
+        <pre class="json-box mono" id="drawerJson"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let RAW_ROWS = [];
+let BENCH_ROWS = [];
+let BENCH_LIVE_MODEL = false;
+let VAL_MODE = 'bench'; // 'bench' | 'live'
+let FILTER_V = 'ALL';
+let SORT_KEY = 'timestamp';
+let SORT_DIR = -1;
+let AUTO_ON = true;
+let THR_INIT = false;
+let USER_TAGS = {};
+try { USER_TAGS = JSON.parse(localStorage.getItem('ml_shadow_tags') || '{}'); } catch {}
+
+const $ = id => document.getElementById(id);
+
+const WIB_FMT = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: 'Asia/Jakarta',
+  day: '2-digit', month: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+  hour12: false
+});
+
+function parseIsoDate(ts) {
+  if (!ts) return null;
+  const d = new Date(String(ts).replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function formatWib(ts) {
+  const d = parseIsoDate(ts);
+  return d ? WIB_FMT.format(d).replace(',', '') : String(ts || '').slice(11, 19);
+}
+
+function getSig(r) {
+  return r.alert_signature || (r.alert_signatures && r.alert_signatures[0]) || 'Signature inconnue';
+}
+
+function getCat(r) {
+  if (r.alert_category && r.alert_category !== 'Unclassified') return r.alert_category;
+  if (r.alert_categories && r.alert_categories.length && r.alert_categories[0]) return r.alert_categories[0];
+  const s = getSig(r).toLowerCase();
+  if (s.includes('dos') || s.includes('flood')) return 'Denial of Service';
+  if (s.includes('scan') || s.includes('nmap')) return 'Network Scan';
+  if (s.includes('sql') || s.includes('web') || s.includes('xss')) return 'Web Attack';
+  if (s.includes('ssh')) return 'SSH Activity';
+  if (s.includes('icmp') || s.includes('ping')) return 'ICMP / Recon';
+  return r.app_proto && r.app_proto !== 'unknown' ? r.app_proto.toUpperCase() : (r.proto || 'Réseau');
+}
+
+function severityBadge(sev) {
+  if (sev === 1) return '<span class="sev sev-1">1 · Haute</span>';
+  if (sev === 2) return '<span class="sev sev-2">2 · Moyenne</span>';
+  if (sev === 3) return '<span class="sev sev-3">3 · Basse</span>';
+  return '<span class="sev sev-u">N/A</span>';
+}
+
+function verdictOf(r, thr) {
+  const m = r.ml_triage || {};
+  if (m.policy_bypass) return 'policy_bypass';
+  if (m.ml_status === 'out_of_scope') return 'out_of_scope';
+  if (m.ml_status !== 'ready' || typeof m.ml_score !== 'number') return 'out_of_scope';
+  return m.ml_score >= thr ? 'attack_confirmed' : 'benign_fp_candidate';
+}
+
+function decisionBadge(v) {
+  if (v === 'attack_confirmed') return '<span class="dec d-atk">Attaque confirmée</span>';
+  if (v === 'benign_fp_candidate') return '<span class="dec d-fp">Faux positif (Shadow)</span>';
+  if (v === 'policy_bypass') return '<span class="dec d-byp">Bypass critique</span>';
+  return '<span class="dec d-oos">Hors périmètre</span>';
+}
+
+function openDrawer(r) {
+  const m = r.ml_triage || {};
+  const fs = r.flow_summary || {};
+  const thr = parseFloat($('simThr').value);
+  const v = verdictOf(r, thr);
+  $('drawerTitle').textContent = getSig(r);
+  const kv = [
+    ['Horodatage (WIB)', formatWib(r.timestamp)],
+    ['Flow ID', r.flow_id ?? '—'],
+    ['Flux réseau', `${r.src_ip || '?'}${r.src_port ? ':' + r.src_port : ''} → ${r.dest_ip || '?'}${r.dest_port ? ':' + r.dest_port : ''} (${r.proto || '?'})`],
+    ['Catégorie', getCat(r)],
+    ['Sévérité Suricata', r.alert_min_severity ?? 'N/A'],
+    ['Score ML', typeof m.ml_score === 'number' ? `${m.ml_score.toFixed(6)} (seuil ${thr.toFixed(3)})` : 'Non scoré'],
+    ['Décision', decisionBadge(v)],
+    ['Mode Shadow', m.keep_alert ? 'keep_alert = true (alerte conservée)' : 'Filtrage actif'],
+  ];
+  if (fs.duration_s !== undefined) {
+    kv.push(['Comportement flux', `${fs.duration_s} s · ${fs.pkts_toserver}/${fs.pkts_toclient} pkts · ${fs.bytes_toserver}/${fs.bytes_toclient} B (${fs.flow_state})`]);
+  }
+  $('drawerKv').innerHTML = kv.map(([k, val]) => `<div class="kv-k">${k}</div><div class="kv-v">${val}</div>`).join('');
+  $('drawerJson').textContent = JSON.stringify(r, null, 2);
+  $('drawerBg').classList.add('open');
+}
+
+function drawDonut(counts, total) {
+  const r = 50, c = 2 * Math.PI * r;
+  const segs = [
+    ['Faux positifs', counts.benign_fp_candidate, '#017d73'],
+    ['Attaques confirmées', counts.attack_confirmed, '#bd271e'],
+    ['Bypass critique', counts.policy_bypass, '#6b3fa0'],
+    ['Hors périmètre (ICMP)', counts.out_of_scope, '#b86b00'],
+  ];
+  let offset = 0;
+  const circles = total ? segs.map(([, val, col]) => {
+    if (!val) return '';
+    const len = (val / total) * c;
+    const el = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${col}" stroke-width="16" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 70 70)"/>`;
+    offset += len;
+    return el;
+  }).join('') : `<circle cx="70" cy="70" r="${r}" fill="none" stroke="#e6ebf2" stroke-width="16"/>`;
+
+  const fpPct = total ? Math.round((counts.benign_fp_candidate / total) * 100) : 0;
+  $('donutSvg').innerHTML = circles +
+    `<text x="70" y="67" text-anchor="middle" fill="#1a1c21" font-size="20" font-weight="700">${fpPct}%</text>` +
+    `<text x="70" y="83" text-anchor="middle" fill="#69707d" font-size="10.5" font-weight="500">FP filtrables</text>`;
+
+  $('donutLegend').innerHTML = segs.map(([lbl, val, col]) => {
+    const pct = total ? ((val / total) * 100).toFixed(1) : '0.0';
+    return `<div class="lg-row"><span class="lg-left"><span class="lg-sq" style="background:${col}"></span>${lbl}</span><span class="lg-val mono">${val} (${pct}%)</span></div>`;
+  }).join('');
+  $('donutSub').textContent = `${total} flux`;
+}
+
+function loadNDJSON(text, label) {
+  const rows = [];
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t) continue;
+    try {
+      const o = JSON.parse(t);
+      if (o && o.ml_triage) rows.push(o);
+    } catch {}
+  }
+  RAW_ROWS = rows;
+  const thr = rows.find(r => r.ml_triage?.ml_threshold)?.ml_triage.ml_threshold;
+  if (thr && !THR_INIT) { $('simThr').value = Number(thr).toFixed(3); THR_INIT = true; }
+  const mv = rows.find(r => r.ml_triage?.model_version)?.ml_triage.model_version;
+  if (mv) $('modelTag').textContent = mv;
+  $('fileMeta').textContent = label;
+  renderAll();
+}
+
+function renderMonitor() {
+  const thr = parseFloat($('simThr').value);
+  $('simThrVal').textContent = thr.toFixed(3);
+
+  const counts = { benign_fp_candidate: 0, attack_confirmed: 0, policy_bypass: 0, out_of_scope: 0 };
+  const hist = new Array(20).fill(0);
+  const sigMap = new Map();
+  const scores = [];
+  let alertsTotal = 0;
+
+  const items = RAW_ROWS.map(r => {
+    const v = verdictOf(r, thr);
+    counts[v]++;
+    alertsTotal += Number(r.alert_count || 1);
+    const sc = r.ml_triage?.ml_score;
+    if (typeof sc === 'number') {
+      scores.push(sc);
+      hist[Math.min(19, Math.max(0, Math.floor(sc * 20)))]++;
+    }
+    const s = getSig(r);
+    const cur = sigMap.get(s) || { n: 0, atk: 0 };
+    cur.n++; if (v === 'attack_confirmed' || v === 'policy_bypass') cur.atk++;
+    sigMap.set(s, cur);
+    const sev = typeof r.alert_min_severity === 'number' ? r.alert_min_severity : 9;
+    const dt = parseIsoDate(r.timestamp);
+    return { raw: r, v, score: typeof sc === 'number' ? sc : -1, sev, sig: s, cat: getCat(r), tsMs: dt ? dt.getTime() : 0 };
+  });
+
+  const n = RAW_ROWS.length;
+  const prot = counts.policy_bypass + counts.out_of_scope;
+  const pct = x => n ? ((x / n) * 100).toFixed(1) : '0.0';
+
+  $('kTotal').textContent = n.toLocaleString('fr-FR');
+  $('kAlerts').textContent = `${alertsTotal.toLocaleString('fr-FR')} alertes Suricata`;
+  $('kFp').textContent = counts.benign_fp_candidate.toLocaleString('fr-FR');
+  $('kFpPct').textContent = `${pct(counts.benign_fp_candidate)} %`;
+  $('kAtk').textContent = counts.attack_confirmed.toLocaleString('fr-FR');
+  $('kAtkPct').textContent = `${pct(counts.attack_confirmed)} %`;
+  $('kProt').textContent = prot.toLocaleString('fr-FR');
+  $('kProtSub').textContent = `${counts.policy_bypass} bypass · ${counts.out_of_scope} ICMP`;
+
+  drawDonut(counts, n);
+
+  if (scores.length) {
+    scores.sort((a, b) => a - b);
+    $('scoreStats').textContent = `méd. ${scores[Math.floor(scores.length / 2)].toFixed(3)} · max ${scores[scores.length - 1].toFixed(3)}`;
+  } else {
+    $('scoreStats').textContent = 'aucun score';
+  }
+
+  const maxH = Math.max(1, ...hist);
+  $('histBox').innerHTML = hist.map((c, i) => {
+    const h = c ? Math.max(6, (c / maxH) * 100) : 0;
+    const col = ((i + 0.5) / 20 >= thr) ? '#bd271e' : '#017d73';
+    return `<div class="hbar" style="height:${h}%;background:${col}" title="${c} flux"></div>`;
+  }).join('') + `<div class="hthr" style="left:${(thr * 100).toFixed(1)}%"><span>${thr.toFixed(3)}</span></div>`;
+
+  const topSigs = [...sigMap.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 5);
+  const maxS = topSigs.length ? topSigs[0][1].n : 1;
+  $('sigCount').textContent = `${sigMap.size} règles`;
+  $('sigList').innerHTML = topSigs.length ? topSigs.map(([name, d]) => {
+    const col = d.atk >= d.n / 2 ? '#bd271e' : '#006bb4';
+    return `<div>
+      <div class="sig-top"><span class="sig-name" title="${name}">${name}</span><span class="sig-cnt mono">${d.n}</span></div>
+      <div class="sig-track"><div class="sig-fill" style="width:${(d.n / maxS * 100).toFixed(1)}%;background:${col}"></div></div>
+    </div>`;
+  }).join('') : '<div class="panel-meta">En attente de flux alertés...</div>';
+
+  const q = $('qSearch').value.trim().toLowerCase();
+  const qSev = $('qSev').value;
+
+  const filtered = items.filter(it => {
+    if (FILTER_V === 'PROTECTED') {
+      if (it.v !== 'policy_bypass' && it.v !== 'out_of_scope') return false;
+    } else if (FILTER_V !== 'ALL' && it.v !== FILTER_V) return false;
+    if (qSev !== 'ALL' && String(it.sev) !== qSev) return false;
+    if (q) {
+      const r = it.raw;
+      const hay = `${r.src_ip} ${r.src_port||''} ${r.dest_ip} ${r.dest_port||''} ${it.sig} ${it.cat}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (SORT_KEY === 'timestamp') return (a.tsMs - b.tsMs) * SORT_DIR;
+    if (SORT_KEY === 'score') return (a.score - b.score) * SORT_DIR;
+    if (SORT_KEY === 'severity') return (a.sev - b.sev) * SORT_DIR;
+    return 0;
+  });
+
+  $('tbody').innerHTML = filtered.slice(0, 300).map((it, i) => {
+    const r = it.raw;
+    const sc = r.ml_triage?.ml_score;
+    const hasSc = typeof sc === 'number';
+    const isAtk = hasSc && sc >= thr;
+    const col = !hasSc ? '#69707d' : (isAtk ? '#bd271e' : '#017d73');
+    const predLbl = !hasSc ? 'Non scoré' : (isAtk ? 'Attaque (1)' : 'Bénin (0)');
+    const src = `${r.src_ip || '?'}${r.src_port ? ':' + r.src_port : ''}`;
+    const dst = `${r.dest_ip || '?'}${r.dest_port ? ':' + r.dest_port : ''}`;
+    const cnt = r.alert_count > 1 ? `<span class="cnt-pill">×${r.alert_count}</span>` : '';
+    const fid = String(r.flow_id ?? i);
+    const tag = USER_TAGS[fid] || '';
+
+    return `<tr data-i="${i}">
+      <td class="mono" style="color:var(--muted);white-space:nowrap;">${formatWib(r.timestamp)}</td>
+      <td class="mono" style="white-space:nowrap;">${src} → ${dst}</td>
+      <td>${it.sig}${cnt}</td>
+      <td><span class="cat-tag" title="${it.cat}">${it.cat}</span></td>
+      <td>${severityBadge(r.alert_min_severity)}</td>
+      <td>
+        <div class="ml-cell">
+          <div class="ml-top">
+            <span style="color:${col}">${predLbl}</span>
+            <span class="mono">${hasSc ? sc.toFixed(3) : '—'}</span>
+          </div>
+          <div class="sc-track"><div class="sc-fill" style="width:${hasSc ? (sc * 100).toFixed(0) : 0}%;background:${col}"></div></div>
+        </div>
+      </td>
+      <td>${decisionBadge(it.v)}</td>
+      <td onclick="event.stopPropagation()">
+        <div class="tag-btns">
+          <button class="tag-btn ${tag==='attack'?'sel-atk':''}" onclick="setRowTag('${fid}','attack')">Attaque</button>
+          <button class="tag-btn ${tag==='benign'?'sel-ben':''}" onclick="setRowTag('${fid}','benign')">Bénin</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">Aucun événement correspondant.</td></tr>';
+
+  $('tbody').querySelectorAll('tr[data-i]').forEach(tr => tr.addEventListener('click', () => {
+    openDrawer(filtered[Number(tr.dataset.i)].raw);
+  }));
+  window._FILTERED = filtered;
+}
+
+window.setRowTag = function(fid, val) {
+  if (USER_TAGS[fid] === val) delete USER_TAGS[fid];
+  else USER_TAGS[fid] = val;
+  try { localStorage.setItem('ml_shadow_tags', JSON.stringify(USER_TAGS)); } catch {}
+  renderAll();
+};
+
+function renderValidation() {
+  const thr = parseFloat($('simThr').value);
+  $('cmModeLbl').textContent = `Seuil ${thr.toFixed(3)}`;
+
+  let cases = [];
+  if (VAL_MODE === 'bench') {
+    $('btnRunBench').style.display = 'inline-flex';
+    $('btnClearTags').style.display = 'none';
+    $('valTblTitle').textContent = 'Scénarios labellisés évalués en mémoire';
+    cases = BENCH_ROWS.map(s => ({ label: s.label, note: s.note, gt: s.ground_truth, raw: s.event }));
+  } else {
+    $('btnRunBench').style.display = 'none';
+    $('btnClearTags').style.display = 'inline-flex';
+    $('valTblTitle').textContent = 'Alertes réelles annotées sur le réseau ITS';
+    cases = RAW_ROWS
+      .filter(r => USER_TAGS[String(r.flow_id)])
+      .map(r => ({ label: getSig(r), note: `${r.src_ip} → ${r.dest_ip}`, gt: USER_TAGS[String(r.flow_id)], raw: r }));
+  }
+
+  let tp = 0, fp = 0, tn = 0, fn = 0, fnSaved = 0;
+  const rowsHtml = cases.map((c, idx) => {
+    const r = c.raw;
+    const m = r.ml_triage || {};
+    const v = verdictOf(r, thr);
+    const sc = typeof m.ml_score === 'number' ? m.ml_score : null;
+    const predAttack = (v === 'attack_confirmed' || v === 'policy_bypass');
+    let outcome = '', badgeCls = '';
+
+    if (c.gt === 'attack') {
+      if (v === 'policy_bypass' && (sc === null || sc < thr)) {
+        fnSaved++;
+        tp++; // Protégé par le pipeline complet (bypass critique)
+        outcome = 'FN ML → Sauvé (Bypass)';
+        badgeCls = 'o-BYP';
+      } else if (predAttack) {
+        tp++; outcome = 'TP · Vrai Positif'; badgeCls = 'o-TP';
+      } else {
+        fn++; outcome = 'FN · Faux Négatif'; badgeCls = 'o-FN';
+      }
+    } else {
+      if (v === 'out_of_scope') {
+        fp++; outcome = 'Fail-open (ICMP)'; badgeCls = 'o-FP';
+      } else if (predAttack) {
+        fp++; outcome = 'FP · Faux Positif'; badgeCls = 'o-FP';
+      } else {
+        tn++; outcome = 'TN · Vrai Négatif'; badgeCls = 'o-TN';
+      }
+    }
+
+    return `<tr data-vi="${idx}">
+      <td><strong>${c.label}</strong><div style="font-size:11px;color:var(--muted)">${c.note}</div></td>
+      <td>${c.gt === 'attack' ? '<span class="sev sev-1">Attaque réelle</span>' : '<span class="sev sev-3">Bénin (FP IDS)</span>'}</td>
+      <td class="mono">${sc !== null ? sc.toFixed(4) : '—'}</td>
+      <td>${decisionBadge(v)}</td>
+      <td><span class="outcome-badge ${badgeCls}">${outcome}</span></td>
+    </tr>`;
+  }).join('');
+
+  $('cmTP').textContent = tp;
+  $('cmFN').textContent = fn;
+  $('cmFP').textContent = fp;
+  $('cmTN').textContent = tn;
+  $('cmFNSub').textContent = fnSaved ? `${fnSaved} sauvée(s) par Bypass` : 'Manquée par le pipeline';
+
+  $('mRecall').textContent = (tp + fn) ? `${(100 * tp / (tp + fn)).toFixed(1)} %` : '—';
+  $('mPrec').textContent = (tp + fp) ? `${(100 * tp / (tp + fp)).toFixed(1)} %` : '—';
+  $('mFpr').textContent = (tn + fp) ? `${(100 * tn / (tn + fp)).toFixed(1)} %` : '—';
+  $('valCount').textContent = `${cases.length} cas`;
+  $('valTbody').innerHTML = rowsHtml || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px;">Annote des alertes dans l\'onglet principal (Attaque / Bénin) ou clique sur « Lancer l\'évaluation ML ».</td></tr>';
+
+  $('valTbody').querySelectorAll('tr[data-vi]').forEach(tr => tr.addEventListener('click', () => {
+    openDrawer(cases[Number(tr.dataset.vi)].raw);
+  }));
+}
+
+function renderAll() {
+  renderMonitor();
+  renderValidation();
+}
+
+async function fetchBench() {
+  try {
+    const r = await fetch('/api/test-scenarios', { cache: 'no-store' });
+    if (!r.ok) return;
+    const data = await r.json();
+    BENCH_ROWS = data.scenarios || [];
+    BENCH_LIVE_MODEL = !!data.live_model;
+    $('benchStatus').textContent = BENCH_LIVE_MODEL
+      ? `Inférence réelle exécutée sur ${data.model_version} (0 paquet réseau)`
+      : `Mode aperçu (lance le serveur avec /opt/ml-triage/.venv/bin/python pour l'inférence directe)`;
+    renderValidation();
+  } catch {
+    $('benchStatus').textContent = 'Lance le serveur Python local pour exécuter les scénarios.';
+  }
+}
+
+async function fetchLive() {
+  try {
+    const r = await fetch('/api/alerts', { cache: 'no-store' });
+    if (!r.ok) return;
+    const txt = await r.text();
+    const src = (r.headers.get('X-Source-File') || '').split('/').pop();
+    loadNDJSON(txt, `${src} · MAJ ${new Date().toLocaleTimeString('fr-FR', { timeZone: 'Asia/Jakarta' })} WIB`);
+  } catch {}
+}
+
+// Navigation onglets
+document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const t = btn.dataset.tab;
+  $('tabMonitor').classList.toggle('hidden', t !== 'monitor');
+  $('tabValidation').classList.toggle('hidden', t !== 'validation');
+  if (t === 'validation' && !BENCH_ROWS.length) fetchBench();
+}));
+
+$('btnModeBench').addEventListener('click', () => {
+  VAL_MODE = 'bench';
+  $('btnModeBench').classList.add('active');
+  $('btnModeLive').classList.remove('active');
+  if (!BENCH_ROWS.length) fetchBench(); else renderValidation();
+});
+$('btnModeLive').addEventListener('click', () => {
+  VAL_MODE = 'live';
+  $('btnModeLive').classList.add('active');
+  $('btnModeBench').classList.remove('active');
+  renderValidation();
+});
+$('btnRunBench').addEventListener('click', fetchBench);
+$('btnClearTags').addEventListener('click', () => {
+  USER_TAGS = {};
+  try { localStorage.removeItem('ml_shadow_tags'); } catch {}
+  renderAll();
+});
+
+$('filterPills').querySelectorAll('.pill').forEach(p => p.addEventListener('click', () => {
+  $('filterPills').querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
+  p.classList.add('active');
+  FILTER_V = p.dataset.v;
+  renderMonitor();
+}));
+['qSearch', 'qSev'].forEach(id => $(id).addEventListener('input', renderMonitor));
+$('simThr').addEventListener('input', renderAll);
+
+document.querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', () => {
+  SORT_DIR = (SORT_KEY === th.dataset.sort) ? -SORT_DIR : -1;
+  SORT_KEY = th.dataset.sort;
+  renderMonitor();
+}));
+
+$('closeDrawer').addEventListener('click', () => $('drawerBg').classList.remove('open'));
+$('drawerBg').addEventListener('click', e => { if (e.target === $('drawerBg')) $('drawerBg').classList.remove('open'); });
+
+$('fileInput').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { THR_INIT = false; loadNDJSON(rd.result, f.name); };
+  rd.readAsText(f);
+});
+
+$('btnCsv').addEventListener('click', () => {
+  const rows = window._FILTERED || []; if (!rows.length) return;
+  const lines = ['timestamp_utc,src_ip,dest_ip,signature,category,severity,ml_score,decision,ground_truth'];
+  for (const it of rows) {
+    const r = it.raw;
+    const tag = USER_TAGS[String(r.flow_id)] || '';
+    lines.push(`${r.timestamp},${r.src_ip},${r.dest_ip},"${it.sig.replace(/"/g,'""')}","${it.cat}",${r.alert_min_severity??''},${r.ml_triage?.ml_score??''},${it.v},${tag}`);
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'suricata_ml_shadow.csv'; a.click();
+});
+
+if (location.protocol === 'http:' || location.protocol === 'https:') {
+  $('btnAuto').style.display = 'inline-flex';
+  $('btnRefresh').style.display = 'inline-flex';
+  $('btnRefresh').addEventListener('click', fetchLive);
+  $('btnAuto').addEventListener('click', () => {
+    AUTO_ON = !AUTO_ON;
+    $('btnAuto').classList.toggle('btn-on', AUTO_ON);
+    $('btnAuto').innerHTML = AUTO_ON ? '<span class="dot-live"></span> Auto 5s' : 'Auto : Pause';
+    if (AUTO_ON) fetchLive();
+  });
+  fetchLive();
+  setInterval(() => { if (AUTO_ON) fetchLive(); }, 5000);
+}
+</script>
+</body>
+</html>

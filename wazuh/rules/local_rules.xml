@@ -1,0 +1,283 @@
+<!-- Local rules -->
+
+<!-- Modify it at your will. -->
+<!-- Copyright (C) 2015, Wazuh Inc. -->
+
+<!-- Example -->
+<group name="local,syslog,sshd,">
+
+  <!--
+  Dec 10 01:02:02 host sshd[1234]: Failed none for root from 1.1.1.1 port 1066 ssh2
+  -->
+  <rule id="100001" level="5">
+    <if_sid>5716</if_sid>
+    <srcip>1.1.1.1</srcip>
+    <description>sshd: authentication failed from IP 1.1.1.1.</description>
+    <group>authentication_failed,pci_dss_10.2.4,pci_dss_10.2.5,</group>
+  </rule>
+
+</group>
+<group name="local,sshd,">
+  <rule id="100010" level="10">
+    <if_sid>5710</if_sid>
+    <user>admin</user>
+    <description>Alerte Critique : Tentative de connexion SSH sur le compte admin depuis $(srcip)</description>
+  </rule>
+<rule id="100011" level="12" frequency="4" timeframe="60">
+<if_matched_sid>100010</if_matched_sid>
+<same_source_ip/>
+   <description>Brute Force SSH sur admin : 4 tentatives en 60s depuis $(srcip)</description>
+ <mitre>
+   <id>T110</id>
+ </mitre>
+</rule>
+</group>
+
+
+<group name="local,sysmon,correlation,">
+  <rule id="100030" level="8">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)whoami\.exe$</field>
+    <description>Reconnaissance Windows (Sysmon) : exécution de whoami.exe par $(win.eventdata.user)</description>
+    <mitre>
+      <id>T1033</id>
+    </mitre>
+  </rule>
+
+  <rule id="100035" level="12" frequency="2" timeframe="60">
+    <if_sid>100030</if_sid>
+    <if_matched_sid>86601</if_matched_sid>
+    <description>CORRELATION CRITIQUE (Suricata + Sysmon) : whoami.exe après alerte réseau</description>
+    <mitre>
+      <id>T1033</id>
+      <id>T1046</id>
+    </mitre>
+  </rule>
+</group>
+
+<group name="its_lab">
+  <rule id="101500" level="3">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098201|1098206)$</field>
+    <field name="verdict.action" type="pcre2">^drop$</field>
+    <field name="alert.action" type="pcre2">^allowed$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: ALLOWED · Final verdict: BLOCKED</description>
+  </rule>
+  <rule id="101501" level="3">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098201|1098206)$</field>
+    <field name="verdict.action" type="pcre2">^drop$</field>
+    <field name="alert.action" type="pcre2">^blocked$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: BLOCKED · Final verdict: BLOCKED</description>
+  </rule>
+  <rule id="101502" level="3">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098201|1098206)$</field>
+    <field name="verdict.action" type="pcre2">^drop$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: UNKNOWN · Final verdict: BLOCKED</description>
+  </rule>
+  <rule id="101503" level="3">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098201|1098206)$</field>
+    <field name="verdict.action" type="pcre2">^pass$</field>
+    <field name="alert.action" type="pcre2">^allowed$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: ALLOWED · Final verdict: ALLOWED</description>
+  </rule>
+  <rule id="101504" level="3">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098201|1098206)$</field>
+    <field name="verdict.action" type="pcre2">^pass$</field>
+    <field name="alert.action" type="pcre2">^blocked$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: BLOCKED · Final verdict: ALLOWED</description>
+  </rule>
+  <rule id="101505" level="3">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098201|1098206)$</field>
+    <field name="verdict.action" type="pcre2">^pass$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: UNKNOWN · Final verdict: ALLOWED</description>
+  </rule>
+  <rule id="100120" level="3">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098201|1098206)$</field>
+    <field name="alert.action" type="pcre2">^allowed$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: ALLOWED · Final verdict: UNKNOWN</description>
+  </rule>
+  <rule id="101507" level="3">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098201|1098206)$</field>
+    <field name="alert.action" type="pcre2">^blocked$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: BLOCKED · Final verdict: UNKNOWN</description>
+  </rule>
+  <rule id="101508" level="3">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098201|1098206)$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: UNKNOWN · Final verdict: UNKNOWN</description>
+  </rule>
+  <rule id="101510" level="5">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098202|1098203|1098204|1098205|1098207|1098209|1098210|1098214|1098215|1098216|1098217|1098218)$</field>
+    <field name="verdict.action" type="pcre2">^drop$</field>
+    <field name="alert.action" type="pcre2">^allowed$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: ALLOWED · Final verdict: BLOCKED</description>
+  </rule>
+  <rule id="101511" level="5">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098202|1098203|1098204|1098205|1098207|1098209|1098210|1098214|1098215|1098216|1098217|1098218)$</field>
+    <field name="verdict.action" type="pcre2">^drop$</field>
+    <field name="alert.action" type="pcre2">^blocked$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: BLOCKED · Final verdict: BLOCKED</description>
+  </rule>
+  <rule id="101512" level="5">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098202|1098203|1098204|1098205|1098207|1098209|1098210|1098214|1098215|1098216|1098217|1098218)$</field>
+    <field name="verdict.action" type="pcre2">^drop$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: UNKNOWN · Final verdict: BLOCKED</description>
+  </rule>
+  <rule id="101513" level="5">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098202|1098203|1098204|1098205|1098207|1098209|1098210|1098214|1098215|1098216|1098217|1098218)$</field>
+    <field name="verdict.action" type="pcre2">^pass$</field>
+    <field name="alert.action" type="pcre2">^allowed$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: ALLOWED · Final verdict: ALLOWED</description>
+  </rule>
+  <rule id="101514" level="5">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098202|1098203|1098204|1098205|1098207|1098209|1098210|1098214|1098215|1098216|1098217|1098218)$</field>
+    <field name="verdict.action" type="pcre2">^pass$</field>
+    <field name="alert.action" type="pcre2">^blocked$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: BLOCKED · Final verdict: ALLOWED</description>
+  </rule>
+  <rule id="101515" level="5">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098202|1098203|1098204|1098205|1098207|1098209|1098210|1098214|1098215|1098216|1098217|1098218)$</field>
+    <field name="verdict.action" type="pcre2">^pass$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: UNKNOWN · Final verdict: ALLOWED</description>
+  </rule>
+  <rule id="100121" level="5">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098202|1098203|1098204|1098205|1098207|1098209|1098210|1098214|1098215|1098216|1098217|1098218)$</field>
+    <field name="alert.action" type="pcre2">^allowed$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: ALLOWED · Final verdict: UNKNOWN</description>
+  </rule>
+  <rule id="101517" level="5">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098202|1098203|1098204|1098205|1098207|1098209|1098210|1098214|1098215|1098216|1098217|1098218)$</field>
+    <field name="alert.action" type="pcre2">^blocked$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: BLOCKED · Final verdict: UNKNOWN</description>
+  </rule>
+  <rule id="101518" level="5">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098202|1098203|1098204|1098205|1098207|1098209|1098210|1098214|1098215|1098216|1098217|1098218)$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: UNKNOWN · Final verdict: UNKNOWN</description>
+  </rule>
+  <rule id="101520" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098208|1098211|1098212|1098213)$</field>
+    <field name="verdict.action" type="pcre2">^drop$</field>
+    <field name="alert.action" type="pcre2">^allowed$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: ALLOWED · Final verdict: BLOCKED</description>
+  </rule>
+  <rule id="101521" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098208|1098211|1098212|1098213)$</field>
+    <field name="verdict.action" type="pcre2">^drop$</field>
+    <field name="alert.action" type="pcre2">^blocked$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: BLOCKED · Final verdict: BLOCKED</description>
+  </rule>
+  <rule id="101522" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098208|1098211|1098212|1098213)$</field>
+    <field name="verdict.action" type="pcre2">^drop$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: UNKNOWN · Final verdict: BLOCKED</description>
+  </rule>
+  <rule id="101523" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098208|1098211|1098212|1098213)$</field>
+    <field name="verdict.action" type="pcre2">^pass$</field>
+    <field name="alert.action" type="pcre2">^allowed$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: ALLOWED · Final verdict: ALLOWED</description>
+  </rule>
+  <rule id="101524" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098208|1098211|1098212|1098213)$</field>
+    <field name="verdict.action" type="pcre2">^pass$</field>
+    <field name="alert.action" type="pcre2">^blocked$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: BLOCKED · Final verdict: ALLOWED</description>
+  </rule>
+  <rule id="101525" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098208|1098211|1098212|1098213)$</field>
+    <field name="verdict.action" type="pcre2">^pass$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: UNKNOWN · Final verdict: ALLOWED</description>
+  </rule>
+  <rule id="100122" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098208|1098211|1098212|1098213)$</field>
+    <field name="alert.action" type="pcre2">^allowed$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: ALLOWED · Final verdict: UNKNOWN</description>
+  </rule>
+  <rule id="101527" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098208|1098211|1098212|1098213)$</field>
+    <field name="alert.action" type="pcre2">^blocked$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: BLOCKED · Final verdict: UNKNOWN</description>
+  </rule>
+  <rule id="101528" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id" type="pcre2">^(1098208|1098211|1098212|1098213)$</field>
+    <description>🔍 DETECTED · SID $(alert.signature_id) · $(alert.signature) · Signature action: UNKNOWN · Final verdict: UNKNOWN</description>
+  </rule>
+  <rule id="100123" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="its_health" type="pcre2">^(?!ok$).+</field>
+    <description>Suricata health incident · $(its_health)</description>
+  </rule>
+  <rule id="100124" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="its_health">^ok$</field>
+    <description>Suricata health restored</description>
+  </rule>
+</group>
+<group name="ml_triage,suricata,">
+
+  <!-- Règle parent : chaînée sur 86600 (règle JSON Suricata native de Wazuh) -->
+  <rule id="100500" level="0">
+    <if_sid>86600</if_sid>
+    <field name="event_type">^ml_triage$</field>
+    <description>Suricata ML Triage: événement mode shadow</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- 100501 : Probable faux positif détecté par Random Forest (conservé en mode shadow) -->
+  <rule id="100501" level="3">
+    <if_sid>100500</if_sid>
+    <field name="ml_triage.ml_verdict">^benign_fp_candidate$</field>
+    <description>ML Shadow [Faux positif probable]: $(alert_signature) (score=$(ml_triage.ml_score), keep_alert=true)</description>
+    <group>ml_triage_fp,</group>
+  </rule>
+
+  <!-- 100502 : Attaque confirmée par Random Forest (score >= 0.327462) -->
+  <rule id="100502" level="8">
+    <if_sid>100500</if_sid>
+    <field name="ml_triage.ml_verdict">^attack_confirmed$</field>
+    <description>ML Shadow [Attaque confirmée]: $(alert_signature) (score=$(ml_triage.ml_score))</description>
+    <group>ml_triage_attack,</group>
+  </rule>
+
+  <!-- 100503 : Bypass applicatif critique (SQLi, Exploit, RCE, Malware - jamais filtré) -->
+  <rule id="100503" level="7">
+    <if_sid>100500</if_sid>
+    <field name="ml_triage.ml_verdict">^policy_bypass$</field>
+    <description>ML Shadow [Bypass critique]: $(alert_signature) (keep_alert=true)</description>
+    <group>ml_triage_bypass,</group>
+  </rule>
+
+  <!-- 100504 : Flux hors périmètre (ICMP ou état inconnu) conservé par sécurité fail-open -->
+  <rule id="100504" level="5">
+    <if_sid>100500</if_sid>
+    <field name="ml_triage.ml_verdict">^out_of_scope$|^invalid_input$</field>
+    <description>ML Shadow [Fail-open hors périmètre]: $(alert_signature) ($(ml_triage.ml_verdict))</description>
+    <group>ml_triage_oos,</group>
+  </rule>
+
+</group>

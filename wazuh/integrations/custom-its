@@ -1,0 +1,124 @@
+#!/usr/bin/python3
+import json,time,sys,fcntl,subprocess,re,urllib.request,urllib.error
+from pathlib import Path
+def log(msg):
+ subprocess.run(['/usr/bin/logger','-t','its-notify','--',msg])
+from datetime import datetime
+from zoneinfo import ZoneInfo
+import html
+def clean(v):
+ return html.escape(str(v or 'Unknown').replace(chr(96),'').replace(chr(10),' ')[:110],quote=False)
+def stamp(a):
+ try:return datetime.fromisoformat(a['timestamp']).astimezone(ZoneInfo('Asia/Jakarta')).strftime('%d %b %Y · %H:%M:%S WIB')
+ except (KeyError,ValueError,TypeError):return 'Time unavailable'
+def outcome(a):
+ d=a.get('data',{})
+ raw=(d.get('verdict') or {}).get('action')
+ passive=a.get('location')=='/var/log/suricata/eve.json'
+ if raw=='drop':return '🛡️ BLOCKED'
+ if raw=='alert':return '🔍 OBSERVED' if passive else '🔍 ALERT ONLY'
+ if raw=='pass':return '✅ ALLOWED' if a.get('location')=='/var/log/suricata/eve.ips.json' else '🔍 PASS REPORTED'
+ return '❓ UNKNOWN'
+def route(a):
+ d=a.get('data',{})
+ if 'its_health' in d:return 'health'
+ return 'main'
+def render(a,count):
+ d=a.get('data',{});r=a['rule'];alert=d.get('alert') or {}
+ sid=str(alert.get('signature_id',''));level=int(r['level'])
+ health=d.get('its_health')
+ loc=a.get('location','')
+ sensor={'/var/log/suricata/eve.ips.json':'Inline IPS','/var/log/suricata/eve.json':'Passive IDS'}.get(loc,'Unknown')
+ verdict=outcome(a)
+ action={'blocked':'BLOCKED','allowed':'ALLOWED'}.get(alert.get('action'),'UNKNOWN')
+ severity='🟢 RECOVERED' if health=='ok' else '🔴 CRITICAL' if level>=12 else '🟠 HIGH' if level>=10 else '🟡 MEDIUM' if level>=5 else '🔵 LOW'
+ title,assessment,advice={
+ '1098208':('Telnet connection attempt','A connection was attempted. No login is confirmed.','Check whether Telnet is permitted and review authentication logs.'),
+ '1098211':('Environment file requested','A request targeted an environment file. Exposure is unconfirmed.','Check the HTTP response and confirm the file is outside the web root.'),
+ '1098212':('Git metadata requested','A request targeted repository metadata. Disclosure is unconfirmed.','Review the web logs and verify that repository files are inaccessible.'),
+ '1098213':('Configuration backup requested','A request targeted a backup file. Disclosure is unconfirmed.','Review the response and remove public access to backup files.')
+ }.get(sid,('Network alert','Suricata matched a signature.','Review the event in EveBox.'))
+ if health:
+  title='Sensor recovered' if health=='ok' else 'Sensor health incident'
+  assessment='Health check: '+clean(health)
+  advice='Verify that events are arriving again.' if health=='ok' else 'Check Suricata, loaded rules and the last EVE write.'
+ elif verdict.endswith('BLOCKED'):
+  assessment='Suricata dropped this traffic. Earlier requests may still require review.'
+ elif sensor=='Passive IDS':
+  assessment+=' This sensor only observes traffic.'
+ def section(t):return dict(type='section',text=dict(type='mrkdwn',text=t))
+ def field(name,val):return dict(type='mrkdwn',text='*'+name+'*\n'+val)
+ fields=[]
+ if not health:
+  proto=str(d.get('app_proto') or d.get('proto') or 'Unknown').upper()
+  if sid=='1098208' and proto=='TCP':proto='TCP · Telnet port'
+  fields=[field('🌐 Source','`'+clean(d.get('src_ip'))+'`'),field('🎯 Destination','`'+clean(d.get('dest_ip'))+'` · '+clean(d.get('dest_port'))),
+   field('🔌 Service',clean(proto)),field('🔍 Detection','Suricata · '+sensor),
+   field('🆔 SID',clean(sid)),field('Sensor result',verdict),field('Network enforcement','Not established by this sensor' if sensor=='Passive IDS' else {'🛡️ BLOCKED':'Dropped by IPS','✅ ALLOWED':'Passed by IPS'}.get(verdict,'Unconfirmed'))]
+ fields.extend([field('📊 Wazuh',str(level)+'/15 · Rule '+clean(r['id'])),field('🕒 Event time',stamp(a)),field('🔁 Occurrences · last 5 min',str(count))])
+ head=severity+' · ITS SOC'
+ blocks=[dict(type='header',text=dict(type='plain_text',text=head)),section('*'+title+'* · '+clean(a.get('agent',{}).get('name'))),dict(type='section',fields=fields),section('*Analyst assessment*\n'+assessment+'\n\n*Recommended action*\n'+advice),section('<https://192.0.2.160:5636/#/inbox|🔎 Open EveBox>   ·   <https://192.0.2.160/|📊 Open Wazuh>')]
+ return dict(text=head+' — '+title+('' if health else ' · '+verdict),blocks=blocks,unfurl_links=False,unfurl_media=False)
+def main():
+ a=json.load(open(sys.argv[1]))
+ r=a['rule']; d=a.get('data',{}); sid=str(d.get('alert',{}).get('signature_id',r['id']))
+ action={'allowed':'ALLOWED','blocked':'BLOCKED'}.get((d.get('alert') or {}).get('action'),'UNKNOWN')
+ verdict=outcome(a)
+ key=json.dumps([route(a),a.get("location"),sid,action,verdict,d.get('src_ip'),d.get('dest_ip'),d.get('its_health')])
+ base=Path('/var/lib/its-notify')
+ with (base/'lock').open('w') as lock:
+  fcntl.flock(lock,fcntl.LOCK_EX)
+  p=base/'sent.json'; now=time.time()
+  cache=json.loads(p.read_text()) if p.exists() else {}
+  cache={k:v for k,v in cache.items() if now-v<300}
+  q=base/'counts.json'
+  counts=json.loads(q.read_text()) if q.exists() else {}
+  counts={k:[t for t in v if now-t<600] for k,v in counts.items() if v and now-v[-1]<600}
+  counts.setdefault(key,[]).append(now)
+  tmp=base/'counts.tmp';tmp.write_text(json.dumps(counts));tmp.replace(q)
+  if key in cache:
+   log('duplicate '+sid);return
+  dest=route(a)
+  hook=Path('/etc/its-soc/webhook-'+dest)
+  if dest!='main' and not hook.is_file():log('fallback '+dest+' to main')
+  if dest=='main' or not hook.is_file():
+   dest='main';hook=Path('/etc/its-soc/webhook')
+  url=hook.read_text().strip()
+  if not re.fullmatch(r'https://hooks\.slack\.com/services/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+',url):raise ValueError()
+  msg=render(a,sum(now-t<300 for t in counts[key]))
+  if len(counts[key])>1:
+   msg['blocks'].insert(-1,dict(type='context',elements=[dict(type='plain_text',text='Matching events in the last 10 min: '+str(len(counts[key])))]))
+  ticket=None
+  if 'its_health' not in d:
+   try:
+    import runpy
+    ml=runpy.run_path('/usr/local/sbin/its-ml-notify')
+    keyparts=ml['identity'](d)
+    note='No comparable IPS flow · not scored'
+    if a.get('location')=='/var/log/suricata/eve.json' and keyparts:
+     ts=datetime.fromisoformat(d.get('timestamp') or a['timestamp']).timestamp()
+     parts=keyparts+[sid]
+     result=ml['match']({tuple(parts):ts}).get(tuple(parts))
+     note='IDS flow '+parts[0]+' · '
+     if result:note+=ml['summary'](result)
+     else:
+      note+='Pending flow closure · follow-up if scored within 30 min'
+      ticket=dict(key=parts,sid=sid,ts=ts,created=now,route=dest)
+   except Exception:
+    note='Score unavailable'
+   msg['blocks'].append(dict(type='context',elements=[dict(type='plain_text',text='🤖 ML Shadow · '+note)]))
+  body=json.dumps(msg).encode()
+  req=urllib.request.Request(url,data=body,headers={'Content-Type':'application/json'})
+  with urllib.request.build_opener(urllib.request.HTTPRedirectHandler()).open(req,timeout=6) as resp:
+   if resp.read().strip()!=b'ok':raise ValueError()
+  if ticket:
+   import uuid
+   pending=base/('ml-'+uuid.uuid4().hex+'.json')
+   tmp=base/'ticket.tmp';tmp.write_text(json.dumps(ticket));tmp.replace(pending)
+  cache[key]=now
+  tmp=base/'sent.tmp';tmp.write_text(json.dumps(cache));tmp.replace(p)
+  log('accepted '+sid+' route='+dest)
+try:main()
+except Exception as e:
+ log('delivery failed '+type(e).__name__+' '+str(getattr(e,'code','')))
+ sys.exit(1)

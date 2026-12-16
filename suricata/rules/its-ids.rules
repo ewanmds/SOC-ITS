@@ -1,0 +1,11 @@
+# ITS pilot: ten independent detection signatures, SID 1098201-1098210.
+alert tcp any any -> 192.0.2.160 22 (msg:"ITS IDS - SSH connection attempt"; flow:stateless; flags:S; priority:3; sid:1098201; rev:1;)
+alert tcp any any -> 192.0.2.160 3306 (msg:"ITS IDS - MySQL connection attempt"; flow:stateless; flags:S; priority:2; sid:1098202; rev:1;)
+alert tcp any any -> 192.0.2.160 any (msg:"ITS IDS - Burst of TCP SYN packets from one source"; flow:stateless; flags:S; threshold:type both,track by_src,count 10,seconds 10; priority:2; sid:1098203; rev:1;)
+alert tcp any any -> 192.0.2.160 3389 (msg:"ITS IDS - RDP connection attempt"; flow:stateless; flags:S; priority:2; sid:1098204; rev:1;)
+alert http any any -> 192.0.2.160 8080 (msg:"ITS IDS - HTTP request for the admin route"; flow:established,to_server; http.uri; content:"/admin"; startswith; pcre:"/^\x2fadmin(?:[\x2f?]|$)/"; priority:2; sid:1098205; rev:1;)
+alert http any any -> 192.0.2.160 8080 (msg:"ITS IDS - HTTP request for the metrics endpoint"; flow:established,to_server; http.uri; content:"/metrics"; startswith; endswith; priority:3; sid:1098206; rev:1;)
+alert http any any -> 192.0.2.160 8080 (msg:"ITS IDS - HTTP request for the server status endpoint"; flow:established,to_server; http.uri; content:"/server-status"; startswith; endswith; priority:2; sid:1098207; rev:1;)
+alert tcp any any -> 192.0.2.160 23 (msg:"ITS IDS - Telnet connection attempt"; flow:stateless; flags:S; priority:1; sid:1098208; rev:1;)
+alert tcp any any -> 192.0.2.160 445 (msg:"ITS IDS - SMB connection attempt"; flow:stateless; flags:S; priority:2; sid:1098209; rev:1;)
+alert tcp any any -> 192.0.2.160 6379 (msg:"ITS IDS - Redis connection attempt"; flow:stateless; flags:S; priority:2; sid:1098210; rev:1;)
