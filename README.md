@@ -1,39 +1,29 @@
 # ITS SOC
 
-Projet de supervision réseau avec Suricata, EveBox, Wazuh, Slack et triage ML en mode shadow.
+A network security monitoring lab built with Suricata, EveBox, Wazuh, Slack, and machine learning in shadow mode.
 
-| Dossier | Contenu |
+| Directory | Contents |
 | --- | --- |
-| [suricata](suricata/) | Règles locales IDS et IPS, contrôles de santé et collecte de preuves |
-| [evebox](evebox/) | Configuration du visualiseur EVE |
-| [deploy](deploy/) | Unit?s systemd, rotation des journaux et supervision Slack |
-| [wazuh](wazuh/) | Règles locales et intégration Slack personnalisée |
-| [ml](ml/) | Triage des événements EVE, serveur HTTP et dashboard |
+| [suricata](suricata/) | IDS and IPS rules, sensor configuration, health checks, and evidence collection scripts |
+| [evebox](evebox/) | EveBox configuration for viewing Suricata EVE events |
+| [wazuh](wazuh/) | Local rules, decoders, EVE log collection settings, and custom Slack integration |
+| [ml](ml/) | EVE event triage, trained Random Forest model, HTTP server, and dashboard |
+| [deploy](deploy/) | systemd units and timers, log rotation, and notification scripts |
 
-## Ouvrir le dashboard
+## How it works
 
-Ouvrir `ml/dashboard_ml_shadow.html` depuis le disque pour lancer la démonstration intégrée. Pour consulter un journal enrichi sur une machine de développement, démarrer le serveur sur la boucle locale.
+Suricata writes security events to EVE JSON. Analysts investigate them in EveBox, while Wazuh applies local rules and sends selected alerts to Slack. The ML score helps prioritize flows for review. The inline Suricata sensor records whether traffic was blocked.
 
-```sh
-cd ml
-python serveur_dashboard_ml.py --host 127.0.0.1 --file /chemin/vers/eve_ml_shadow.json
-```
+## Deployment
 
-L’interface est disponible sur http://127.0.0.1:8088. Les liens vers EveBox utilisent une adresse d’exemple à adapter. Le triage ML nécessite un modèle compatible fourni séparément et les dépendances de `ml/requirements.txt`. Utiliser uniquement un fichier Joblib provenant d’une source de confiance.
+Replace the example addresses and adapt file paths to your environment. Merge the entries in `wazuh/ossec.excerpts.xml` into the existing Wazuh configuration. Validate the rules with `suricata -T` and `wazuh-analysisd -t` before loading them.
 
-## Déploiement
+Configure Slack destinations locally in `/etc/its-soc/`. Webhook URLs, credentials, certificates, packet captures, logs, and service state are kept outside the repository.
 
-Suricata génère les événements EVE. EveBox permet de les examiner et Wazuh applique les règles de sélection avant les notifications Slack. Le score ML aide à prioriser l’analyse. Le verdict IPS est établi séparément par Suricata inline.
+The repository includes the model bundle from `/opt/ml-triage` and its SHA-256 checksum. Suricata community rules are supplied by the package or downloaded with `suricata-update`.
 
-Adapter les chemins et les adresses au site, puis valider les règles avec `suricata -T` et `wazuh-analysisd -t` avant tout chargement. Configurer les destinations Slack localement dans `/etc/its-soc/`. Les journaux, identifiants, webhooks, données de capture et modèles entraînés sont conservés hors du dépôt.
+## Versions used in the Ubuntu lab
 
-
-Les fichiers proviennent des configurations du labo Ubuntu. Les adresses d?exemple doivent ?tre remplac?es avant un d?ploiement. Importer les ?l?ments de `wazuh/ossec.excerpts.xml` dans les sections existantes de Wazuh. Les fichiers de destination Slack sont ? cr?er localement. Les logs, certificats et ?tats des services restent sur le serveur.
-
-Versions relev?es sur Ubuntu
-
-- Suricata 7.0.3 et suricata-update 1.3.0
+- Suricata 7.0.3 and suricata-update 1.3.0
 - EveBox 0.30.0
-- Wazuh Manager, Indexer et Dashboard 4.14.9
-
-Le bundle ML a ?t? copi? depuis `/opt/ml-triage`. Son empreinte SHA-256 est fournie avec le fichier. Les r?gles communautaires Suricata sont fournies par le paquet ou t?l?charg?es via suricata-update.
+- Wazuh Manager, Indexer, and Dashboard 4.14.9
