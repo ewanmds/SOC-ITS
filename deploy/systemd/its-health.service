@@ -1,0 +1,5 @@
+[Unit]
+Description=ITS Suricata health
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/its-health

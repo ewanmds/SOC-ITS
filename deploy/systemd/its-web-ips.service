@@ -1,0 +1,15 @@
+[Unit]
+Description=ITS Suricata inline protection for local web service only
+After=network.target nftables.service
+[Service]
+Type=simple
+ExecStart=/usr/bin/suricata -c /etc/suricata/its-web-ips/ips.yaml -q 18080
+ExecStartPost=/bin/sh -c 'for n in $(seq 1 60); do grep -qw 18080 /proc/net/netfilter/nfnetlink_queue && exit 0; sleep 0.25; done; exit 1'
+ExecStartPost=/usr/sbin/nft -f /etc/suricata/its-web-ips/web.nft
+ExecStopPost=-/usr/sbin/nft delete table ip its_web_ips
+Restart=on-failure
+RestartSec=5
+ProtectHome=yes
+PrivateTmp=yes
+[Install]
+WantedBy=multi-user.target

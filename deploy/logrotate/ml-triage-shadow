@@ -1,0 +1,10 @@
+/var/log/suricata/eve_ml_shadow.json {
+    daily
+    rotate 14
+    maxsize 100M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+}

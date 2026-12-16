@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+import getpass,os,tempfile,shutil,re
+from pathlib import Path
+base=Path('/etc/its-soc')
+with open('/dev/tty') as tty:
+ for name in ['health']:
+  f=base/('webhook-'+name)
+  u=getpass.getpass('#its-soc-'+name+' (URL masquée, Entrée pour ignorer) : ').strip()
+  if not u:continue
+  if not re.fullmatch(r'https://hooks\.slack\.com/services/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+',u) or any(p.read_text().strip()==u for p in base.glob('webhook*') if p!=f):
+   print('URL invalide ou déjà utilisée ailleurs');continue
+  with tempfile.NamedTemporaryFile('w',dir=base,delete=False) as t:t.write(u+'\n')
+  shutil.chown(t.name,'root','wazuh');os.chmod(t.name,0o640);os.replace(t.name,f)
+  print(name+' enregistré, livraison non vérifiée')

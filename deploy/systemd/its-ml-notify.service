@@ -1,0 +1,8 @@
+[Unit]
+Description=ITS ML Slack follow-up
+[Service]
+User=wazuh
+Type=oneshot
+ExecStart=/usr/local/sbin/its-ml-notify
+NoNewPrivileges=yes
+UMask=0077

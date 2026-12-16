@@ -1,0 +1,81 @@
+# This is a minimal evebox.yaml for Elasticsearch and SQLite.
+
+# Default browser time range. Command-line and environment equivalents:
+# --default-time-range, EVEBOX_DEFAULT_TIME_RANGE
+# Values: 1m, 1h, 3h, 12h, 24h, 1d, 3d, 7d, all
+#defaults:
+#  time-range: 24h
+
+http:
+  ## By default, EveBox binds to localhost. Uncomment this line to open
+  ## it up.
+  host: "192.0.2.160"
+
+  tls:
+    # By default a TLS is enabled and a self signed certificate will
+    # be created. Uncomment and set this to false to disable TLS.
+    enabled: true
+
+# By default authentication is enabled, uncomment this line to disable
+# authentication.
+authentication: true
+
+database:
+  type: sqlite
+
+  elasticsearch:
+    url: http://127.0.0.1:9200
+
+    ## If using the Filebeat Suricata module, you'll probably want to
+    ## change the index to "filebeat".
+    #index: logstash
+
+    # If using the Filebeat Suricata module this needs to be true.
+    #ecs: false
+
+    ## If your Elasticsearch is using a self-signed certificate,
+    ## you'll likely need to set this to true.
+    #disable-certificate-check: false
+
+    ## If your Elasticsearch requires a username and password, provide
+    ## them here.
+    #username:
+    #password:
+
+  retention:
+    # Only keep events for the past 7 days.
+    # - SQLite only
+    # - Default 7 days
+    # - Set to 0 to disable
+    #days: 7
+
+    # Maximum database size.
+    # - SQLite only
+    # - No default
+    #size: "20 GB"
+
+# The server can process events itself when using SQLite or a classic
+# Logstash style Elasticsearch template.
+input:
+  enabled: true
+
+  # Suricata EVE file patterns to look for and read.
+  paths:
+    - "/var/log/suricata/eve.json"
+    - "/var/log/suricata/eve.*.json"
+
+    # Timestamped spools such as eve.json.%s and eve.json.%n.%s. EveBox
+    # automatically uses one processor for each optional thread index.
+    #- "/var/log/suricata/eve.json.[0-9]*"
+
+  # Delete timestamped spool files after their events are committed and the
+  # bookmark advances to a newer file. Requires a writable bookmark.
+  #delete-spool-files: false
+
+  # Unix sockets that EveBox creates for Suricata EVE output. Set Suricata's
+  # eve-log filetype and filename to the same type and path.
+  #sockets:
+  #  - path: /run/evebox/eve.sock
+  #    type: unix_stream
+  #    # Optional octal permissions; arrange group access for Suricata.
+  #    mode: "0660"

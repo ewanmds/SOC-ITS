@@ -1,0 +1,19 @@
+<ossec_config>
+  <localfile>
+    <log_format>json</log_format>
+    <location>/var/log/suricata/eve.json</location>
+  </localfile>
+  <localfile>
+    <log_format>json</log_format>
+    <location>/var/log/suricata/eve.ips.json</location>
+  </localfile>
+  <localfile>
+    <log_format>json</log_format>
+    <location>/var/log/suricata/eve_ml_shadow.json</location>
+  </localfile>
+  <integration>
+    <name>custom-its</name>
+    <rule_id>100123,100124,101520,101521,101522,101523,101524,101525,100122,101527,101528</rule_id>
+    <alert_format>json</alert_format>
+  </integration>
+</ossec_config>

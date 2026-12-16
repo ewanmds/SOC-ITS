@@ -1,0 +1,8 @@
+[Unit]
+Description=Match pending IDS notifications
+[Timer]
+OnActiveSec=15s
+OnUnitInactiveSec=30s
+AccuracySec=3
+[Install]
+WantedBy=timers.target

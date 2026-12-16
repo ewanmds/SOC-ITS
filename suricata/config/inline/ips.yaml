@@ -1,0 +1,25 @@
+%YAML 1.1
+---
+default-log-dir: /var/log/its-web-ips
+default-rule-path: /etc/suricata/its-web-ips
+rule-files:
+  - web.rules
+classification-file: /etc/suricata/classification.config
+reference-config-file: /etc/suricata/reference.config
+unix-command:
+  enabled: no
+stream:
+  inline: yes
+outputs:
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: /var/log/suricata/eve.ips.json
+      types:
+        - alert:
+            verdict: yes
+            payload: no
+            packet: no
+stats:
+  enabled: no
+threshold-file: /etc/suricata/its-web-ips/empty.config

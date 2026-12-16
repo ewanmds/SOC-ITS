@@ -2,6 +2,7 @@ __pycache__/
 .venv/
 .env
 *.joblib
+!ml/modele_rf_v1_1.joblib
 *.ndjson
 *.pcap
 *.pcapng

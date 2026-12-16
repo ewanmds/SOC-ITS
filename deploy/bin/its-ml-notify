@@ -1,0 +1,52 @@
+#!/usr/bin/python3
+import time, json, re, sys, urllib.request, urllib.error
+from pathlib import Path
+from datetime import datetime
+base=Path('/var/lib/its-notify')
+def identity(d):
+ fid=str(d.get('flow_id','')).split('.')[0]
+ if not fid.isdigit():return None
+ return [fid]+[str(d.get(k,'')) for k in ('src_ip','dest_ip','src_port','dest_port')]
+def match(items):
+ result={}
+ with open('/var/log/suricata/eve_ml_shadow.json','rb') as f:
+  f.seek(max(0,f.seek(0,2)-8388608))
+  for line in f:
+   try:
+    x=json.loads(line)
+    key=identity(x)
+    if not key:continue
+    for sid in x.get('alert_signature_ids',[]):
+     k=tuple(key+[str(sid)])
+     if k not in items:continue
+     dt=datetime.fromisoformat(x['timestamp']).timestamp()-items[k]
+     if 0<=dt<=1800:result[k]=x['ml_triage']
+   except (ValueError,KeyError,TypeError,AttributeError):continue
+ return result
+def summary(m):
+ score=m.get('ml_score')
+ if not isinstance(score,(int,float)):return 'Not scored · '+str(m.get('ml_status','unknown'))
+ return 'Score {:.1%} · threshold {:.1%} · {}'.format(score,m['ml_threshold'],'policy override' if m.get('policy_bypass') else ('suspicious' if m.get('ml_pred')==1 else 'benign candidate'))
+def run():
+ jobs={}
+ for p in base.glob('ml-*.json'):
+  x=json.loads(p.read_text())
+  if time.time()-x['created']>1800:
+   print('expired',x['sid']);p.unlink();continue
+  jobs[tuple(x['key'])]=(p,x)
+ if not jobs:return
+ for k,m in match({k:j[1]['ts'] for k,j in jobs.items()}).items():
+  p,x=jobs[k]
+  route=x['route']
+  if route!='main':continue
+  hook=Path('/etc/its-soc/webhook'+('' if route=='main' else '-'+route))
+  if not hook.is_file():continue
+  url=hook.read_text().strip()
+  if not re.fullmatch(r'https://hooks\.slack\.com/services/[\w-]+/[\w-]+/[\w-]+',url):continue
+  text='🤖 *ITS SOC · ML follow-up* · SID '+x['sid']+' · IDS flow '+k[0]+'\n'+summary(m)+'\nBehavioral estimate only · no enforcement decision.'
+  try:
+   req=urllib.request.Request(url,data=json.dumps(dict(text=text)).encode(),headers={'Content-Type':'application/json'})
+   with urllib.request.urlopen(req,timeout=5) as resp:
+    if resp.read().strip()==b'ok':p.unlink();print('accepted',x['sid'])
+  except Exception as e:print('error',type(e).__name__)
+if __name__=='__main__':run()

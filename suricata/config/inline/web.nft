@@ -1,0 +1,10 @@
+table ip its_web_ips {
+ chain inbound {
+  type filter hook input priority 10; policy accept;
+  ip daddr 192.0.2.160 tcp dport 8080 counter queue num 18080 bypass
+ }
+ chain outbound {
+  type filter hook output priority 10; policy accept;
+  ip saddr 192.0.2.160 tcp sport 8080 counter queue num 18080 bypass
+ }
+}

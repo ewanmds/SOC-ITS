@@ -1,0 +1,8 @@
+drop http any any -> 192.0.2.160 8080 (msg:"ITS IPS - Request for environment file [INLINE]"; flow:established,to_server; http.uri; content:"/.env"; startswith; endswith; priority:1; sid:1098211; rev:2;)
+drop http any any -> 192.0.2.160 8080 (msg:"ITS IPS - Request for version control metadata [INLINE]"; flow:established,to_server; http.uri; content:"/.git/"; startswith; priority:1; sid:1098212; rev:2;)
+drop http any any -> 192.0.2.160 8080 (msg:"ITS IPS - Request for configuration backup [INLINE]"; flow:established,to_server; http.uri; content:"/config.bak"; startswith; endswith; priority:1; sid:1098213; rev:2;)
+drop http any any -> 192.0.2.160 8080 (msg:"ITS IPS - PUT on the read-only service [INLINE]"; flow:established,to_server; http.method; content:"PUT"; startswith; endswith; priority:2; sid:1098214; rev:2;)
+drop http any any -> 192.0.2.160 8080 (msg:"ITS IPS - DELETE on the read-only service [INLINE]"; flow:established,to_server; http.method; content:"DELETE"; startswith; endswith; priority:2; sid:1098215; rev:2;)
+drop http any any -> 192.0.2.160 8080 (msg:"ITS IPS - TRACE on the web service [INLINE]"; flow:established,to_server; http.method; content:"TRACE"; startswith; endswith; priority:2; sid:1098216; rev:2;)
+drop http any any -> 192.0.2.160 8080 (msg:"ITS IPS - PATCH on the read-only service [INLINE]"; flow:established,to_server; http.method; content:"PATCH"; startswith; endswith; priority:2; sid:1098217; rev:2;)
+drop http any any -> 192.0.2.160 8080 (msg:"ITS IPS - Request for the internal status endpoint [INLINE]"; flow:established,to_server; http.uri; content:"/internal-status"; startswith; endswith; priority:2; sid:1098218; rev:2;)

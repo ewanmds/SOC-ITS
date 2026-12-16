@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+from pathlib import Path
+import json,time,subprocess,re,os
+s=Path('/var/lib/its-health-state')
+old=json.loads(s.read_text()) if s.exists() else {}
+now=int(time.time())
+bad=[]
+pid=subprocess.check_output(['systemctl','show','-p','MainPID','--value','suricata'],text=True).strip()
+if pid=='0':bad.append('service_down')
+else:
+ try:
+  if now-os.stat('/var/log/suricata/eve.json').st_mtime>180:bad.append('eve_stale')
+ except OSError:bad.append('eve_missing')
+ try:
+  text=Path('/proc/'+pid+'/root/etc/suricata/rules/local.rules').read_text()
+  ids=set(re.findall(r'^(?:alert|drop).*?sid:\s*(\d+);',text,re.M))
+  if not all(str(i) in ids for i in range(1098201,1098219)):bad.append('missing_sid')
+  stats=json.loads(subprocess.check_output(['suricatasc','-c','ruleset-stats'],timeout=8))['message'][0]
+  if stats['rules_failed'] or stats['rules_loaded']<18:bad.append('load_failure')
+  lines=subprocess.check_output(['tail','-n','2000','/var/log/suricata/suricata.log'],text=True,errors='replace').splitlines()
+  for l in reversed(lines):
+   if l.startswith('['+pid+' ') and 'rule files processed' in l:
+    if not re.search(r'\b2 rule files processed',l):bad.append('check_rule_files')
+    break
+ except Exception:bad.append('rules_check_failed')
+status=','.join(bad) or 'ok'
+if status!=old.get('status') or (bad and now-old.get('ts',0)>=1800):
+ with open('/var/log/its-soc/health.json','a') as f:f.write(json.dumps({'its_health':status})+'\n')
+ s.write_text(json.dumps(dict(status=status,ts=now)))
+print(status)

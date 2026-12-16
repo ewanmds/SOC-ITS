@@ -1,0 +1,18 @@
+[Unit]
+Description=Service de triage ML Suricata en mode shadow (Random Forest v1.1 -> Wazuh)
+After=network.target suricata.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ml-triage
+ExecStart=/opt/ml-triage/.venv/bin/python /opt/ml-triage/ml_triage_shadow.py \
+  --model /opt/ml-triage/modele_rf_v1_1.joblib \
+  --eve /var/log/suricata/eve.json \
+  --output /var/log/suricata/eve_ml_shadow.json
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=ITS ML dashboard
+After=network.target
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/ml-triage
+ExecStart=/usr/bin/python3 /home/ubuntu/ml-triage/serveur_dashboard_ml.py --port 8088
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+[Install]
+WantedBy=multi-user.target
