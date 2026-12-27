@@ -2,6 +2,16 @@
 
 A network security monitoring lab built with Suricata, EveBox, Wazuh, Slack, and machine learning in shadow mode.
 
+## [ITS SOC Knowledge Transfer Guide](docs/ITS-SOC-Knowledge-Transfer.pdf)
+
+**[Open the 13-page PDF](docs/ITS-SOC-Knowledge-Transfer.pdf)** · [Download the guide](https://raw.githubusercontent.com/ewanmds/SOC-ITS/main/docs/ITS-SOC-Knowledge-Transfer.pdf)
+
+Start here to operate the lab. Pages 3–4 cover port mirroring and adding `ens224` to Suricata while keeping `ens192` for management.
+
+<a href="docs/ITS-SOC-Knowledge-Transfer.pdf"><img src="docs/knowledge-transfer-preview.png" width="320" alt="Open the ITS SOC operator guide — first page and table of contents"></a>
+
+## Repository contents
+
 | Directory | Contents |
 | --- | --- |
 | [suricata](suricata/) | IDS and IPS rules, sensor configuration, health checks, and evidence collection scripts |
